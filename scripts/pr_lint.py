@@ -44,13 +44,11 @@ def main() -> None:
     print(result["report"])
 
     if result["issues"]:
-        # Optionally post report as a comment
-        try:
-            pr = gh.get_pull_request(repo_name, pr_number)
-            pr.create_issue_comment(result["report"])
+        posted = linter.post_report(pr_number, result["report"])
+        if posted:
             print("\n---\nReport posted to PR.")
-        except Exception:
-            print("\n---\nFailed to post report to PR. Make sure the token has write access.")
+        else:
+            print("\n---\nReport already posted, skipping.")
 
 
 if __name__ == "__main__":

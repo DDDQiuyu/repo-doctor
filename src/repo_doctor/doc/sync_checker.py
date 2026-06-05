@@ -19,6 +19,8 @@ DOC_PATTERNS = [
     "tutorial",
 ]
 
+BOT_SIGNATURE = "[repo-doctor]"
+
 
 class DocSyncChecker:
     """Check that PRs touching code files also update docs."""
@@ -60,9 +62,13 @@ class DocSyncChecker:
         if not needs_docs:
             return result
 
-        # Post reminder comment
+        # Post reminder comment (skip if bot already commented)
         try:
             pr = self._gh.get_pull_request(self._repo_name, pr_number)
+            existing = [c.body for c in pr.get_issue_comments()]
+            if any(BOT_SIGNATURE in (c or "") for c in existing):
+                logger.info("Doc reminder already posted on PR #%d, skipping", pr_number)
+                return result
             author = pr.user.login if pr.user else "unknown"
             pr.create_issue_comment(self.REMINDER_COMMENT.format(author=author))
             result["commented"] = True

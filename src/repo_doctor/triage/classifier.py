@@ -6,6 +6,8 @@ import json
 import logging
 from typing import Any
 
+from github.GithubException import GithubException
+
 from repo_doctor.codex_client import CodexClient
 from repo_doctor.github_client import GitHubClient
 
@@ -57,6 +59,15 @@ class IssueTriage:
                 }
             ]
         )
+        if not raw:
+            logger.warning("Codex returned empty response for issue #%d", issue_number)
+            return {
+                "category": "other",
+                "labels": [],
+                "response": "",
+                "labeled": False,
+                "commented": False,
+            }
 
         result = self._parse_codex_output(raw)
 
@@ -68,7 +79,7 @@ class IssueTriage:
                 result["labeled"] = True
             else:
                 result["labeled"] = False
-        except Exception:
+        except GithubException:
             logger.exception("Failed to add labels to issue #%d", issue_number)
             result["labeled"] = False
 
@@ -80,7 +91,7 @@ class IssueTriage:
                 if response_text:
                     issue.create_comment(response_text)
                     result["commented"] = True
-        except Exception:
+        except GithubException:
             logger.exception("Failed to comment on issue #%d", issue_number)
 
         return result
@@ -93,9 +104,10 @@ class IssueTriage:
         except json.JSONDecodeError:
             # Try to extract JSON if Codex wrapped it in markdown fences
             for line in raw.splitlines():
-                if line.startswith("{") or line.startswith("[") or line.startswith('"'):
+                stripped = line.strip()
+                if stripped.startswith("{") or stripped.startswith("["):
                     try:
-                        return json.loads(line)
+                        return json.loads(stripped)
                     except json.JSONDecodeError:
                         pass
 

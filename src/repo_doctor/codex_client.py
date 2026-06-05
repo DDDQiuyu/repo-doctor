@@ -5,7 +5,13 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from openai import OpenAI
+from openai import (
+    APIError,
+    APITimeoutError,
+    AuthenticationError,
+    OpenAI,
+    RateLimitError,
+)
 
 from repo_doctor.config import CODEX_MODEL, OPENAI_API_KEY
 
@@ -35,7 +41,13 @@ class CodexClient:
 
         Returns
         -------
-        The text content of the first choice.
+        The text content of the first choice, or an empty string on
+        recoverable errors.  Callers should check for empty returns.
+
+        Raises
+        ------
+        AuthenticationError
+            When the API key is invalid (caller should abort).
         """
         try:
             response = self._client.chat.completions.create(
@@ -45,6 +57,14 @@ class CodexClient:
             )
             choice = response.choices[0]
             return choice.message.content or ""
-        except Exception:
-            logger.exception("Codex API call failed")
+        except AuthenticationError:
+            raise  # Let the caller handle auth failures
+        except RateLimitError:
+            logger.warning("Codex API rate limit hit, returning empty")
+            return ""
+        except APITimeoutError:
+            logger.warning("Codex API timeout, returning empty")
+            return ""
+        except APIError as exc:
+            logger.error("Codex API error: %s", exc)
             return ""
